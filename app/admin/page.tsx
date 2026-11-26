@@ -20,7 +20,7 @@ export default async function Admin() {
     db.select().from(refusals).orderBy(desc(refusals.createdAt)).limit(50),
     db.select().from(blocklist).orderBy(desc(blocklist.createdAt)),
   ]);
-  const cap = Number(process.env.DAILY_SPEND_CAP_USD ?? 20);
+  const cap = Number(process.env.DAILY_SPEND_CAP_USD ?? 15);
   return (
     <main className="mx-auto max-w-4xl space-y-10 px-4 pt-12 text-sm">
       <h1 className="text-2xl font-semibold">Admin</h1>

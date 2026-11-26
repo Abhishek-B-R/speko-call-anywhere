@@ -103,7 +103,7 @@ export async function reserveCall(
       .select({ spent: sql<string>`coalesce(sum(coalesce(${calls.costUsd}, ${calls.reservedUsd})), 0)` })
       .from(calls)
       .where(today);
-    const cap = Number(process.env.DAILY_SPEND_CAP_USD ?? 20);
+    const cap = Number(process.env.DAILY_SPEND_CAP_USD ?? 15);
     if (Number(spent) + reservedUsd > cap) {
       return { ok: false, reason: 'lines_full', retryAt: dayEnd.toISOString() };
     }
@@ -143,7 +143,7 @@ export async function precheckUser(
     .select({ spent: sql<string>`coalesce(sum(coalesce(${calls.costUsd}, ${calls.reservedUsd})), 0)` })
     .from(calls)
     .where(today);
-  return Number(spent) >= Number(process.env.DAILY_SPEND_CAP_USD ?? 20) ? 'lines_full' : null;
+  return Number(spent) >= Number(process.env.DAILY_SPEND_CAP_USD ?? 15) ? 'lines_full' : null;
 }
 
 export async function settleCall(db: Db, callId: string, costUsd: number): Promise<void> {
