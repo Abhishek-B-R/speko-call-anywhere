@@ -23,3 +23,13 @@ export async function askJson<T>(system: string, user: string): Promise<T> {
     }
   }
 }
+
+/** Live-call dependencies backed by the real Speko API. */
+export function liveDeps() {
+  const speko = getSpeko();
+  return {
+    getCall: (id: string) => speko.calls.get(id),
+    sendMessage: (id: string, params: Parameters<Speko['calls']['sendMessage']>[1]) => speko.calls.sendMessage(id, params),
+    askJson,
+  };
+}

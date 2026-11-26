@@ -27,8 +27,10 @@ const WRAP_UP =
 // shortcut: status strings guessed from the SDK's untyped `status`; confirm in the Friday test call.
 const ENDED = new Set(['ended', 'completed', 'failed', 'no_answer', 'busy', 'canceled', 'cancelled']);
 
+export const isEnded = (detail: CallDetail) => Boolean(detail.ended_at) || ENDED.has(detail.status);
+
 function mapStatus(detail: CallDetail): CallStatus {
-  if (detail.ended_at || ENDED.has(detail.status)) return 'ended';
+  if (isEnded(detail)) return 'ended';
   return detail.transcript.entries.length > 0 ? 'live' : 'dialing';
 }
 
