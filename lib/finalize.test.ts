@@ -164,3 +164,13 @@ test('FIX7: booking details from the model are typed, capped and stripped of con
   expect(details.name).not.toContain('1234');
   expect(details.partySize).toBe(2);
 });
+
+test('LIVE: routes come from the call pipeline when transcript lines carry no provider', async () => {
+  const { d } = deps();
+  const withPipeline = { ...d, getCall: async () => ({
+    ...(await d.getCall('spk_1')),
+    pipeline_config: { native: { stt: { provider: 'soniox', model: 'stt-rt-v5' }, tts: { provider: 'speechify', model: 'simba-3.5' }, llm: { provider: 'hopper', model: 'gemma-4-31b' } } },
+  }) as never };
+  await finalizeCall(db, withPipeline, 'c1');
+  expect((await row()).routes).toEqual({ stt: 'soniox stt-rt-v5', voice: 'speechify simba-3.5', llm: 'hopper gemma-4-31b' });
+});

@@ -30,7 +30,7 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
     ...(mins ? ([['Call', mins]] as [string, string][]) : []),
     ...Object.entries(r.details).map(([k, v]) => [LABEL[k] ?? k, String(v)] as [string, string]),
   ];
-  const routes = Object.values(r.routes);
+  const routes = [r.routes.stt, r.routes.llm, r.routes.voice].filter(Boolean);
   return (
     <main className="mx-auto max-w-3xl px-4 pt-10">
       <Card className="overflow-hidden">

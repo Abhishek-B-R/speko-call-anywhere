@@ -50,7 +50,7 @@ outcome is one of:
 - "callback": they asked the customer to call back later or come in person
 - "needs_phone": they would not continue without a phone number
 - "declined": they declined to deal with an AI, or ended the call early
-- "no_answer": nobody real answered
+- "no_answer": nobody real answered (a voicemail greeting or phone menu counts as no_answer)
 
 optOut is true only if the business said they don't want AI calls.
 details holds only facts confirmed in the call: date, time, partySize (number), name, answer (one sentence for a question).
@@ -88,12 +88,20 @@ export async function finalizeCall(db: Db, deps: LiveDeps, callId: string, now =
     }
   }
 
-  const routeOf = (speaker: 'agent' | 'business') => {
-    const e = detail.transcript.entries.find((x) => (speaker === 'agent' ? x.source === 'agent' : x.source === 'user') && x.provider);
+  // The models Speko routed to: from the call's pipeline (live call 2026-11-26: user transcript
+  // lines carry no provider), else from transcript lines.
+  const native = ((detail.pipeline_config as { native?: Record<string, { provider?: string; model?: string }> })?.native ?? {});
+  const fromPipeline = (k: string) => (native[k]?.provider ? `${native[k].provider} ${native[k].model ?? ''}`.trim() : undefined);
+  const fromEntries = (source: 'agent' | 'user') => {
+    const e = detail.transcript.entries.find((x) => x.source === source && x.provider);
     return e ? `${e.provider} ${e.model ?? ''}`.trim() : undefined;
   };
   const routes = Object.fromEntries(
-    Object.entries({ stt: routeOf('business'), voice: routeOf('agent') }).filter(([, v]) => v),
+    Object.entries({
+      stt: fromPipeline('stt') ?? fromEntries('user'),
+      voice: fromPipeline('tts') ?? fromEntries('agent'),
+      llm: fromPipeline('llm'),
+    }).filter(([, v]) => v),
   ) as Record<string, string>;
 
   const claimed = await db

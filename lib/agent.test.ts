@@ -24,10 +24,21 @@ test('talk limits plus 30 s of ringing', () => {
   expect(buildDialParams({ ...base, kind: 'question', task: 't' }).ringTimeoutSeconds).toBe(30);
 });
 
-test('voicemail and phone menus hang up without a message', () => {
+test('tuned for a fast, natural phone call', () => {
   const p = buildDialParams({ ...base, kind: 'question', task: 't' });
-  expect(p.turnHandling?.onMachine).toBe('hangup');
+  expect(p.telephony?.amd?.mode).toBe('disabled'); // the detector added ~8 s of silence after "hello"
+  expect(p.turnHandling).toMatchObject({ greetFirst: false, noiseCancellation: { enabled: true, model: 'quail-voice-focus' } });
+  expect(p.ttsOptions?.speed).toBe(1.1);
   expect(p.metadata).toEqual({ app: 'call-anywhere', callId: 'c1' });
+});
+
+test('the opening line is short: at most two sentences', () => {
+  for (const line of Object.values(DISCLOSURE)) expect(line.split(/[.。!?！？।]/).filter((x) => x.trim()).length).toBeLessThanOrEqual(2);
+});
+
+test('the prompt asks for one short question at a time and to ignore background noise', () => {
+  expect(FIXED_PROMPT).toContain('one short sentence');
+  expect(FIXED_PROMPT).toContain('background');
 });
 
 test('every language we call has a disclosure that mentions AI', () => {
