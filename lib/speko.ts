@@ -1,0 +1,25 @@
+import { Speko } from '@spekoai/sdk';
+
+let client: Speko | undefined;
+
+export function getSpeko(): Speko {
+  client ??= new Speko({ apiKey: process.env.SPEKO_API_KEY ?? '' });
+  return client;
+}
+
+/** One routed LLM call that must answer with JSON. Retries once on unparseable output. */
+export async function askJson<T>(system: string, user: string): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    const { text } = await getSpeko().complete({
+      systemPrompt: system,
+      messages: [{ role: 'user', content: user }],
+      intent: { language: 'en', optimizeFor: 'accuracy' },
+      temperature: 0,
+    });
+    try {
+      return JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, '')) as T;
+    } catch (err) {
+      if (attempt >= 1) throw err;
+    }
+  }
+}
