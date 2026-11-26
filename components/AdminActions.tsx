@@ -16,9 +16,9 @@ export default function AdminActions({ action, label, withInput }: { action: Act
   return (
     <span className="flex gap-2">
       {withInput && (
-        <input className="rounded border border-zinc-700 bg-zinc-900 px-2 py-1" placeholder="+81 3 1234 5678" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input className="rounded-lg border border-line bg-page px-3 py-2" placeholder="+81 3 1234 5678" value={phone} onChange={(e) => setPhone(e.target.value)} />
       )}
-      <button onClick={run} className="rounded border border-zinc-600 px-3 py-1">
+      <button onClick={run} className="rounded-lg border border-line bg-white px-3 py-2 font-medium">
         {label}
       </button>
     </span>

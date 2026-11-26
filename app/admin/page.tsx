@@ -30,10 +30,10 @@ export default async function Admin() {
       </p>
       <section>
         <h2 className="mb-2 text-lg font-semibold">Live calls</h2>
-        {live.length === 0 && <p className="text-zinc-500">None.</p>}
+        {live.length === 0 && <p className="text-muted">None.</p>}
         <ul className="space-y-2">
           {live.map((c) => (
-            <li key={c.id} className="flex items-center justify-between gap-4 border-b border-zinc-800 pb-2">
+            <li key={c.id} className="flex items-center justify-between gap-4 border-b border-bubble pb-2">
               <span>{c.placeName} · {c.language} · {c.kind} · {c.task}</span>
               <AdminActions action={{ action: 'end', callId: c.id }} label="End" />
             </li>
@@ -57,7 +57,7 @@ export default async function Admin() {
         <ul className="space-y-1">
           {latestRefusals.map((r) => (
             <li key={r.id}>
-              <span className="text-zinc-500">{r.createdAt.toISOString().slice(0, 16)}</span> “{r.text}” → {r.reason}
+              <span className="text-muted">{r.createdAt.toISOString().slice(0, 16)}</span> “{r.text}” → {r.reason}
             </li>
           ))}
         </ul>

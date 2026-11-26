@@ -65,25 +65,25 @@ export default function NewCallForm() {
     setBusy(false);
   }
 
-  const input = 'w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2';
+  const input = 'w-full rounded-2xl border border-line bg-page px-4 py-3 text-base';
   return (
     <form onSubmit={submit} className="mt-8 space-y-6">
       <label className="block">
-        <span className="text-sm text-zinc-400">Which place?</span>
+        <span className="mb-1.5 block text-sm font-medium">Which place?</span>
         <input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ramen shibuya, taqueria roma norte…" />
       </label>
       {!place && results.length > 0 && (
-        <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+        <ul className="divide-y divide-bubble overflow-hidden rounded-2xl border border-line">
           {results.map((r) => (
             <li key={r.id}>
               <button
                 type="button"
                 disabled={!r.eligibility.ok}
                 onClick={() => setPlace(r)}
-                className="w-full px-3 py-2 text-left enabled:hover:bg-zinc-900 disabled:opacity-50"
+                className="w-full px-4 py-3 text-left enabled:hover:bg-page disabled:opacity-60"
               >
                 <div className="font-medium">{r.name}</div>
-                <div className="text-sm text-zinc-400">
+                <div className="text-sm text-muted">
                   {r.address}
                   {!r.eligibility.ok && ` · ${WHY_NOT[r.eligibility.reason]}`}
                 </div>
@@ -93,9 +93,9 @@ export default function NewCallForm() {
         </ul>
       )}
       {place && (
-        <p className="rounded-lg border border-zinc-700 px-3 py-2">
+        <p className="flex items-center justify-between rounded-2xl bg-accent-soft px-4 py-3 text-ink">
           Calling <strong>{place.name}</strong>{' '}
-          <button type="button" className="ml-2 text-sm underline" onClick={() => setPlace(null)}>
+          <button type="button" className="text-sm font-medium text-accent underline" onClick={() => setPlace(null)}>
             change
           </button>
         </p>
@@ -107,20 +107,20 @@ export default function NewCallForm() {
             type="button"
             aria-pressed={kind === k}
             onClick={() => setKind(k)}
-            className="rounded-full border border-zinc-700 px-4 py-1.5 aria-pressed:bg-white aria-pressed:text-zinc-950"
+            className="min-h-[44px] rounded-full border border-line px-5 font-medium aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-white"
           >
             {k === 'question' ? 'Ask a question' : 'Make a booking'}
           </button>
         ))}
       </fieldset>
       <label className="block">
-        <span className="text-sm text-zinc-400">What should it say? (in English, or your language)</span>
+        <span className="mb-1.5 block text-sm font-medium">What should it ask for? (English or your language)</span>
         <textarea className={input} rows={3} maxLength={500} value={goal} onChange={(e) => setGoal(e.target.value)} required />
       </label>
       {kind === 'question' && (
         <div className="flex flex-wrap gap-2">
           {SUGGESTIONS.map((s) => (
-            <button key={s} type="button" onClick={() => setGoal(s)} className="rounded-full bg-zinc-900 px-3 py-1 text-sm">
+            <button key={s} type="button" onClick={() => setGoal(s)} className="min-h-[36px] rounded-full bg-bubble px-4 text-sm hover:bg-line">
               {s}
             </button>
           ))}
@@ -135,11 +135,11 @@ export default function NewCallForm() {
           <input className={`${input} col-span-2`} placeholder="Your phone, only if they insist (optional)" value={booking.callerPhone} onChange={(e) => setBooking({ ...booking, callerPhone: e.target.value })} />
         </div>
       )}
-      {error && <p role="alert" className="text-red-400">{error}</p>}
-      <button disabled={!place || busy} className="rounded-full bg-white px-6 py-3 font-medium text-zinc-950 disabled:opacity-40">
+      {error && <p role="alert" className="font-medium text-danger">{error}</p>}
+      <button disabled={!place || busy} className="rounded-full bg-accent px-7 py-3.5 font-semibold text-white disabled:opacity-40">
         {busy ? 'Checking…' : 'Call now'}
       </button>
-      <p className="text-sm text-zinc-500">The AI introduces itself as an AI and keeps it under {kind === 'booking' ? 3 : 2} minutes.</p>
+      <p className="text-sm text-muted">The AI introduces itself as an AI and keeps it under {kind === 'booking' ? 3 : 2} minutes.</p>
     </form>
   );
 }

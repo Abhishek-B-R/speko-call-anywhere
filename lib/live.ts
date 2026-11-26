@@ -18,6 +18,8 @@ export type LiveView = {
   talkLimitSeconds: number;
   outcome: Outcome | null;
   steersLeft: number;
+  placeName: string;
+  language: string;
 };
 
 const MAX_STEERS = 5;
@@ -54,6 +56,8 @@ export async function refreshCall(db: Db, deps: LiveDeps, callId: string, now = 
     talkLimitSeconds,
     outcome: row.outcome,
     steersLeft: MAX_STEERS - row.steerCount,
+    placeName: row.placeName,
+    language: LANGUAGE_NAMES[row.language] ?? row.language,
   });
   if (row.status === 'ended' || !row.spekoCallId) return view(row.turns, row.status, 0);
 

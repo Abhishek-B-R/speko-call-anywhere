@@ -9,11 +9,18 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-dvh bg-zinc-950 text-zinc-100 antialiased">
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500&display=swap"
+        />
+      </head>
+      <body className="min-h-dvh bg-page font-sans text-ink antialiased">
         {children}
-        <footer className="mx-auto max-w-2xl px-4 py-10 text-sm text-zinc-500">
-          Built on <a className="underline" href="https://speko.com">Speko</a> ·{' '}
-          <a className="underline" href="/privacy">Privacy</a>
+        <footer className="mx-auto max-w-3xl px-4 py-10 text-sm text-muted">
+          Built on <a className="underline hover:text-ink" href="https://speko.com">Speko</a> ·{' '}
+          <a className="underline hover:text-ink" href="/privacy">Privacy</a>
         </footer>
       </body>
     </html>

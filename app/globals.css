@@ -1,20 +1,24 @@
 @import 'tailwindcss';
 
+/* Direction C, "Messages": light chat, native script first. */
+@theme {
+  --color-page: #f4f5f7;
+  --color-ink: #14161a;
+  --color-muted: #5d6470;
+  --color-line: #e1e4e9;
+  --color-bubble: #eceef2;
+  --color-accent: #2453d6;
+  --color-accent-soft: #dce6ff;
+  --color-danger: #c4282e;
+  --font-sans: Inter, 'Noto Sans JP', 'Noto Sans KR', 'Noto Sans Devanagari', 'Noto Sans Thai', system-ui, sans-serif;
+}
+
 @keyframes orb-ring {
-  0% {
-    transform: scale(1);
-    opacity: 0.45;
-  }
-  100% {
-    transform: scale(1.55);
-    opacity: 0;
-  }
+  0% { transform: scale(1); opacity: 0.45; }
+  100% { transform: scale(1.55); opacity: 0; }
 }
-
-.orb-ring {
-  animation: orb-ring 1.6s ease-out infinite;
-}
-
-.orb-ring-delayed {
-  animation: orb-ring 1.6s ease-out 0.8s infinite;
+.orb-ring { animation: orb-ring 1.6s ease-out infinite; }
+.orb-ring-delayed { animation: orb-ring 1.6s ease-out 0.8s infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .orb-ring, .orb-ring-delayed { animation: none; }
 }

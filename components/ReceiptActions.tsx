@@ -30,26 +30,26 @@ export default function ReceiptActions(p: {
   }
 
   return (
-    <div className="mt-8 flex flex-wrap gap-3">
-      <a className="rounded-full bg-white px-4 py-2 text-zinc-950" target="_blank" rel="noreferrer"
+    <div className="mt-7 flex flex-wrap gap-3">
+      <a className="rounded-full bg-accent px-5 py-3 font-semibold text-white" target="_blank" rel="noreferrer"
         href={`https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`}>
         Share on X
       </a>
-      <a className="rounded-full border border-zinc-700 px-4 py-2" target="_blank" rel="noreferrer"
+      <a className="rounded-full border border-line px-5 py-3 font-medium" target="_blank" rel="noreferrer"
         href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(url)}`}>
         Share on LinkedIn
       </a>
       {p.isOwner && (
-        <button onClick={toggleShare} className="rounded-full border border-zinc-700 px-4 py-2">
+        <button onClick={toggleShare} className="rounded-full border border-line px-5 py-3 font-medium">
           {p.shareTranscript ? 'Hide transcript from others' : 'Show transcript to others'}
         </button>
       )}
       {p.canCancel && (
-        <button onClick={cancel} className="rounded-full border border-red-500/60 px-4 py-2 text-red-300">
+        <button onClick={cancel} className="rounded-full border border-danger/40 px-5 py-3 font-medium text-danger">
           Cancel this booking
         </button>
       )}
-      {note && <p role="alert" className="w-full text-sm text-red-400">{note}</p>}
+      {note && <p role="alert" className="w-full text-sm font-medium text-danger">{note}</p>}
     </div>
   );
 }

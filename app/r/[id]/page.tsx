@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { auth } from '@/auth';
+import Card from '@/components/Card';
 import ReceiptActions from '@/components/ReceiptActions';
 import { loadReceipt } from '@/lib/load-receipt';
 import { OUTCOME_LABEL } from '@/lib/receipt';
@@ -10,10 +11,12 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const r = await loadReceipt((await params).id, null);
   return {
-    title: r ? `${r.outcome ? OUTCOME_LABEL[r.outcome] : 'Call'}: ${r.placeName} · Call Anywhere` : 'Call Anywhere',
+    title: r ? `An AI called ${r.placeName} in ${r.language} · Call Anywhere` : 'Call Anywhere',
     robots: { index: false, follow: false },
   };
 }
+
+const LABEL: Record<string, string> = { partySize: 'People', name: 'Name', date: 'Date', time: 'Time', answer: 'Answer' };
 
 export default async function Receipt({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -21,48 +24,51 @@ export default async function Receipt({ params }: { params: Promise<{ id: string
   const r = await loadReceipt(id, session?.user?.id ?? null);
   if (!r) notFound();
   const mins = r.durationSeconds ? `${Math.floor(r.durationSeconds / 60)}m ${r.durationSeconds % 60}s` : null;
+  const facts: [string, string][] = [
+    ['Where', `${r.placeName}, ${r.country}`],
+    ['Called in', `${r.language}, by AI`],
+    ...(mins ? ([['Call', mins]] as [string, string][]) : []),
+    ...Object.entries(r.details).map(([k, v]) => [LABEL[k] ?? k, String(v)] as [string, string]),
+  ];
+  const routes = Object.values(r.routes);
   return (
-    <main className="mx-auto max-w-2xl px-4 pt-16">
-      <p className="text-sm uppercase tracking-wide text-zinc-500">Receipt</p>
-      <h1 className="mt-2 text-3xl font-semibold">
-        {r.outcome ? OUTCOME_LABEL[r.outcome] : 'Call ended'}: {r.placeName}
-      </h1>
-      {r.summaryEn && <p className="mt-3 text-lg text-zinc-300">{r.summaryEn}</p>}
-      <dl className="mt-8 grid grid-cols-2 gap-y-2 text-sm">
-        <dt className="text-zinc-500">Country</dt>
-        <dd>{r.country}</dd>
-        <dt className="text-zinc-500">Called in</dt>
-        <dd>{r.language}, by AI</dd>
-        {mins && (
-          <>
-            <dt className="text-zinc-500">Duration</dt>
-            <dd>{mins}</dd>
-          </>
+    <main className="mx-auto max-w-3xl px-4 pt-10">
+      <Card className="overflow-hidden">
+        <div className="p-6 sm:p-8">
+          <p className="text-sm font-semibold text-accent">{r.outcome ? OUTCOME_LABEL[r.outcome] : 'Call ended'}</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
+            An AI called {r.placeName} for me in {r.language}.
+          </h1>
+          {r.summaryEn && <p className="mt-3 text-lg text-muted">{r.summaryEn}</p>}
+          <dl className="mt-6 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2">
+            {facts.map(([k, v]) => (
+              <div key={k} className="contents">
+                <dt className="text-muted">{k}</dt>
+                <dd>{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {routes.length > 0 && (
+            <p className="mt-5 text-sm text-muted">
+              Picked by <span className="font-medium text-ink">Speko</span>: {routes.join(' / ')}
+            </p>
+          )}
+          <ReceiptActions id={r.id} isOwner={r.isOwner} canCancel={r.canCancel} shareTranscript={r.shareTranscript} placeName={r.placeName} language={r.language} />
+        </div>
+        {r.turns && r.turns.length > 0 && (
+          <ol className="flex flex-col gap-3 border-t border-bubble p-6 sm:p-8" aria-label="Call transcript">
+            {r.turns.map((t) => {
+              const me = t.speaker === 'agent';
+              return (
+                <li key={t.id} className={`max-w-[80%] px-4 py-3 ${me ? 'self-end rounded-[20px_20px_6px_20px] bg-accent text-white' : 'self-start rounded-[20px_20px_20px_6px] bg-bubble'}`}>
+                  <div>{t.text}</div>
+                  <div className={`mt-1 text-sm ${me ? 'text-accent-soft' : 'text-muted'}`}>{t.en}</div>
+                </li>
+              );
+            })}
+          </ol>
         )}
-        {Object.entries(r.details).map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-zinc-500">{k === 'partySize' ? 'People' : k[0].toUpperCase() + k.slice(1)}</dt>
-            <dd>{String(v)}</dd>
-          </div>
-        ))}
-        {Object.entries(r.routes).map(([k, v]) => (
-          <div key={k} className="contents">
-            <dt className="text-zinc-500">{k === 'stt' ? 'Speech-to-text' : 'Voice'} (picked by Speko)</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-      <ReceiptActions id={r.id} isOwner={r.isOwner} canCancel={r.canCancel} shareTranscript={r.shareTranscript} placeName={r.placeName} language={r.language} />
-      {r.turns && r.turns.length > 0 && (
-        <ol className="mt-10 space-y-3 border-t border-zinc-800 pt-6">
-          {r.turns.map((t) => (
-            <li key={t.id} className="grid gap-2 sm:grid-cols-2">
-              <p className={t.speaker === 'agent' ? 'text-sky-300' : ''}>{t.text}</p>
-              <p className="text-zinc-400">{t.en}</p>
-            </li>
-          ))}
-        </ol>
-      )}
+      </Card>
     </main>
   );
 }
