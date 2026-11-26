@@ -65,3 +65,23 @@ test('an allowed steer returns the cleaned instruction', async () => {
     instruction: 'Also ask if they have a window seat.',
   });
 });
+
+test('FIX6: non-ASCII digits and bare domains are stripped too', () => {
+  expect(stripContacts('कॉल करें ९८७६५ ४३२१० या evil.com/x पर')).toBe('कॉल करें [removed] या [removed] पर');
+  expect(stripContacts('電話 ０９０－１２３４－５６７８')).toBe('電話 [removed]');
+  expect(stripContacts('Llamen al 55 1234 5678, gracias')).toBe('Llamen al [removed], gracias');
+});
+
+test('FIX4: after 10 refusals in an hour the model is not asked again', async () => {
+  for (let i = 0; i < 10; i++) await db.insert(refusals).values({ userId: 'u1', text: 'x', reason: 'r' });
+  const spy = llmReplies('{"ok":true,"task":"t"}');
+  expect((await checkGoal(db, 'u1', question)).ok).toBe(false);
+  expect(spy).not.toHaveBeenCalled();
+});
+
+test('MINOR: a malformed verdict is refused, never allowed', async () => {
+  llmReplies('{"ok":"false","task":"t"}');
+  expect((await checkGoal(db, 'u1', question)).ok).toBe(false);
+  llmReplies('{"ok":true}');
+  expect((await checkGoal(db, 'u1', question)).ok).toBe(false);
+});

@@ -2,11 +2,44 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import { and, eq, lt, ne, sql } from 'drizzle-orm';
 import type { Db } from './db';
 import { blocklist, calls, type CallDetails, type Outcome } from './db/schema';
+import { stripContacts } from './goal';
+import { RING_SECONDS, TALK_SECONDS } from './limits';
 import { isEnded, refreshCall, type LiveDeps } from './live';
 
 const OUTCOMES = new Set<Outcome>(['booked', 'answered', 'not_available', 'callback', 'needs_phone', 'declined', 'no_answer']);
 const NO_CONTACT = new Set(['no_answer', 'not_connected', 'no_response']);
 const TRANSCRIPT_DAYS = 30;
+const REPORT_WAIT_MS = 10 * 60_000; // finalize without a report if it still hasn't arrived by then
+const SWEEP_GRACE_MS = 5 * 60_000;
+const MACHINE = /machine|voicemail|ivr|menu|fax/i;
+
+/** Model output is untrusted: keep known fields, typed, short, and free of contacts. It feeds cancel calls. */
+export function sanitizeDetails(d: unknown): CallDetails {
+  if (!d || typeof d !== 'object') return {};
+  const r = d as Record<string, unknown>;
+  const text = (v: unknown, max: number) =>
+    typeof v === 'string' && v.trim() ? stripContacts(v.trim()).slice(0, max) : undefined;
+  const size = Number(r.partySize);
+  const out: CallDetails = {
+    name: text(r.name, 60),
+    date: text(r.date, 20),
+    time: text(r.time, 20),
+    partySize: Number.isInteger(size) && size >= 1 && size <= 50 ? size : undefined,
+    answer: text(r.answer, 300),
+  };
+  return Object.fromEntries(Object.entries(out).filter(([, v]) => v !== undefined)) as CallDetails;
+}
+
+/** Ids a Speko webhook payload carries. shortcut: field names from the docs' prose; confirm on the first delivery. */
+export function findCallRef(event: Record<string, unknown>): { spekoCallId?: string; callId?: string } {
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const meta = (event.metadata ?? data.metadata ?? {}) as Record<string, unknown>;
+  const s = (v: unknown) => (typeof v === 'string' ? v : undefined);
+  return {
+    spekoCallId: s(event.session_id) ?? s(event.call_id) ?? s(data.session_id) ?? s(data.call_id),
+    callId: s(meta.callId),
+  };
+}
 
 const OUTCOME_PROMPT = `You read the transcript of a phone call an AI assistant made to a business for a customer, and report what happened.
 
@@ -28,17 +61,21 @@ Answer with JSON only: {"outcome":"...","summaryEn":"...","details":{...},"optOu
 type Analysis = { outcome: string; summaryEn: string; details: CallDetails; optOut: boolean };
 
 /** Stores the outcome, cost and routes of an ended call. Safe to call any number of times. */
-export async function finalizeCall(db: Db, deps: LiveDeps, callId: string): Promise<void> {
+export async function finalizeCall(db: Db, deps: LiveDeps, callId: string, now = new Date()): Promise<void> {
   const [row] = await db.select().from(calls).where(eq(calls.id, callId));
   if (!row || row.status === 'ended' || !row.spekoCallId) return;
   const detail = await deps.getCall(row.spekoCallId);
   if (!isEnded(detail)) return;
+  const endedAt = detail.ended_at ? new Date(detail.ended_at) : now;
+  // The report carries cost and voicemail; wait for it, but not forever.
+  if (!detail.report && now.getTime() - endedAt.getTime() < REPORT_WAIT_MS) return;
 
   const { turns } = await refreshCall(db, deps, callId);
   const report = detail.report;
   const businessSpoke = turns.some((t) => t.speaker === 'business');
   let analysis: Analysis;
-  if (!businessSpoke || report?.voicemail?.detected || NO_CONTACT.has(report?.contact ?? '')) {
+  const machine = report?.voicemail?.detected || MACHINE.test(report?.voicemail?.amd_verdict ?? '');
+  if (!businessSpoke || machine || NO_CONTACT.has(report?.contact ?? '')) {
     analysis = { outcome: 'no_answer', summaryEn: 'Nobody picked up.', details: {}, optOut: false };
   } else {
     try {
@@ -63,10 +100,10 @@ export async function finalizeCall(db: Db, deps: LiveDeps, callId: string): Prom
     .update(calls)
     .set({
       status: 'ended',
-      endedAt: detail.ended_at ? new Date(detail.ended_at) : new Date(),
+      endedAt,
       outcome: OUTCOMES.has(analysis.outcome as Outcome) ? (analysis.outcome as Outcome) : 'answered',
       summaryEn: String(analysis.summaryEn ?? '').slice(0, 300),
-      details: analysis.details && typeof analysis.details === 'object' ? analysis.details : {},
+      details: sanitizeDetails(analysis.details),
       routes,
       ...(report?.cost_micro_usd && { costUsd: (Number(report.cost_micro_usd) / 1e6).toFixed(4) }),
     })
@@ -74,6 +111,20 @@ export async function finalizeCall(db: Db, deps: LiveDeps, callId: string): Prom
     .returning({ id: calls.id });
   if (claimed.length && analysis.optOut === true) {
     await db.insert(blocklist).values({ phone: row.placePhone, reason: 'opt_out' }).onConflictDoNothing();
+  }
+}
+
+/** Finalizes calls that should be over but never got a webhook (or whose dial result is unknown). */
+export async function sweepStaleCalls(db: Db, deps: LiveDeps, now = new Date()): Promise<void> {
+  const longest = (Math.max(...Object.values(TALK_SECONDS)) + RING_SECONDS) * 1000;
+  const cutoff = new Date(now.getTime() - longest - SWEEP_GRACE_MS);
+  const stale = await db
+    .select({ id: calls.id, spekoCallId: calls.spekoCallId })
+    .from(calls)
+    .where(and(ne(calls.status, 'ended'), lt(calls.createdAt, cutoff)));
+  for (const c of stale) {
+    if (c.spekoCallId) await finalizeCall(db, deps, c.id, now).catch(() => {});
+    else await db.update(calls).set({ status: 'ended', outcome: 'no_answer', summaryEn: 'The call could not be placed.', endedAt: now }).where(eq(calls.id, c.id));
   }
 }
 

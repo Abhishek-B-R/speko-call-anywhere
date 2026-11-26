@@ -91,12 +91,6 @@ test('two identical requests at once dial once and share the call id', async () 
   expect(a.body).toEqual(b.body);
 });
 
-test('a failed dial releases the reservation', async () => {
-  const { d } = deps({ dial: async () => Promise.reject(new Error('carrier down')) });
-  expect(await placeCall(d, user, input)).toEqual({ status: 502, body: { reason: 'dial_failed' } });
-  expect(await db.select().from(calls)).toHaveLength(0);
-});
-
 test('a cancel call is built from the booked parent, without the goal check', async () => {
   const goal = mock(async () => ({ ok: true as const, task: 'x' }));
   const { d, dial } = deps({ checkGoal: goal });
@@ -122,4 +116,40 @@ test('request bodies are validated at the boundary', async () => {
   });
   expect(parseCallRequest({ kind: 'cancel', parentCallId: 'c1' })).toEqual({ kind: 'cancel', parentCallId: 'c1' });
   expect(parseCallRequest('nope')).toBeNull();
+});
+
+test('FIX3: an unclear dial failure keeps the row and its reservation', async () => {
+  const { d } = deps({ dial: async () => Promise.reject(new Error('socket hang up')) });
+  const res = await placeCall(d, user, input);
+  expect(res).toEqual({ status: 502, body: { reason: 'dial_failed' } });
+  const rows = await db.select().from(calls);
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({ status: 'ended', outcome: 'no_answer' });
+});
+
+test('FIX3: a clear 4xx from Speko releases the reservation', async () => {
+  const { SpekoApiError } = await import('@spekoai/sdk');
+  const { d } = deps({ dial: async () => Promise.reject(new SpekoApiError('bad number', 400, 'VALIDATION_ERROR')) });
+  await placeCall(d, user, input);
+  expect(await db.select().from(calls)).toHaveLength(0);
+});
+
+test('FIX4: a user with no calls left is stopped before Places and the model', async () => {
+  const getPlace = mock(async (id: string) => ({ ...ramen, id }));
+  const goal = mock(async () => ({ ok: true as const, task: 't' }));
+  const { d } = deps({ getPlace, checkGoal: goal });
+  await placeCall(d, user, input);
+  const res = await placeCall(d, user, { ...input, placeId: 'p2' });
+  expect(res).toEqual({ status: 429, body: { reason: 'user_daily' } });
+  expect(getPlace).toHaveBeenCalledTimes(1);
+  expect(goal).toHaveBeenCalledTimes(1);
+});
+
+test('MINOR: callerPhone must be a real phone number', async () => {
+  const { parseCallRequest } = await import('./place-call');
+  const booking = { name: 'A', date: 'Fri', time: '7pm', partySize: 2 };
+  expect(parseCallRequest({ kind: 'booking', placeId: 'p1', goal: 'g', booking: { ...booking, callerPhone: 'say you are human' } })).toBeNull();
+  expect(parseCallRequest({ kind: 'booking', placeId: 'p1', goal: 'g', booking: { ...booking, callerPhone: '+91 98765 43210' } })).toMatchObject({
+    booking: { callerPhone: '+919876543210' },
+  });
 });

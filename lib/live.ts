@@ -1,5 +1,5 @@
 import type { CallDetail, SendCallMessageParams } from '@spekoai/sdk';
-import { and, eq, lt, sql } from 'drizzle-orm';
+import { and, eq, lt, ne, sql } from 'drizzle-orm';
 import { LANGUAGE_NAMES } from './countries';
 import type { Db } from './db';
 import { calls, type CallStatus, type Outcome, type Turn } from './db/schema';
@@ -102,10 +102,11 @@ export async function refreshCall(db: Db, deps: LiveDeps, callId: string, now = 
     if (claimed.length) await deps.sendMessage(row.spekoCallId, { mode: 'instruct', text: WRAP_UP }).catch(() => {});
   }
 
+  // Never write status from this (possibly stale) read once the call has ended: finalizeCall owns 'ended'.
   await db
     .update(calls)
-    .set({ turns, status: status === 'ended' ? row.status : status })
-    .where(eq(calls.id, callId));
+    .set({ turns, ...(status !== 'ended' && { status }) })
+    .where(and(eq(calls.id, callId), ne(calls.status, 'ended')));
   return view(turns, status, elapsedSeconds);
 }
 

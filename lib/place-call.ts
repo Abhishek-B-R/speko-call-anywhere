@@ -2,10 +2,11 @@ import { eq } from 'drizzle-orm';
 import { buildDialParams } from './agent';
 import type { Db } from './db';
 import { calls } from './db/schema';
-import { checkPlace, type Place } from './eligibility';
+import { checkPlace, toE164, type Place } from './eligibility';
 import type { Booking, GoalInput } from './goal';
 import { isAdmin } from './admin';
-import { releaseCall, reserveCall, type NewCall } from './limits';
+import { SpekoApiError } from '@spekoai/sdk';
+import { precheckUser, releaseCall, reserveCall, type NewCall } from './limits';
 
 export type CallRequest =
   | { kind: 'question'; placeId: string; goal: string }
@@ -43,7 +44,8 @@ export function parseCallRequest(body: unknown): CallRequest | null {
   const date = str(bk?.date, 20);
   const time = str(bk?.time, 20);
   const partySize = Number(bk?.partySize);
-  const callerPhone = bk?.callerPhone === undefined || bk.callerPhone === '' ? undefined : str(bk.callerPhone, 25);
+  const rawPhone = bk?.callerPhone === undefined || bk.callerPhone === '' ? undefined : str(bk.callerPhone, 25);
+  const callerPhone = rawPhone === undefined ? undefined : rawPhone ? (toE164(rawPhone)?.e164 ?? null) : null;
   if (!name || !date || !time || !Number.isInteger(partySize) || partySize < 1 || partySize > 20 || callerPhone === null) {
     return null;
   }
@@ -68,7 +70,11 @@ export async function placeCall(deps: PlaceCallDeps, user: { id: string; email: 
     };
     idempotencyKey = `cancel:${parent.id}`;
   } else {
-    if (process.env.CALLS_ENABLED === 'false') return { status: 503, body: { reason: 'disabled' } };
+    idempotencyKey = `${user.id}:${req.placeId}:${now.toISOString().slice(0, 10)}`;
+    const [repeat] = await db.select({ id: calls.id }).from(calls).where(eq(calls.idempotencyKey, idempotencyKey));
+    if (repeat) return { status: 200, body: { callId: repeat.id } };
+    const blocked = await precheckUser(db, { userId: user.id, isAdmin: isAdmin(user.email), now });
+    if (blocked) return { status: blocked === 'disabled' ? 503 : 429, body: { reason: blocked } };
     const place = await deps.getPlace(req.placeId);
     if (!place) return { status: 400, body: { reason: 'unknown_place' } };
     const eligible = checkPlace(place);
@@ -87,7 +93,6 @@ export async function placeCall(deps: PlaceCallDeps, user: { id: string; email: 
       task: goal.task,
       callerPhone: booking?.callerPhone,
     };
-    idempotencyKey = `${user.id}:${place.id}:${now.toISOString().slice(0, 10)}`;
   }
 
   const reserved = await reserveCall(db, { call: { ...fields, idempotencyKey }, isAdmin: isAdmin(user.email), now });
@@ -102,8 +107,17 @@ export async function placeCall(deps: PlaceCallDeps, user: { id: string; email: 
       buildDialParams({ to: fields.placePhone, language: fields.language, kind: fields.kind, task: fields.task, placeName: fields.placeName, callId: reserved.callId }),
     );
     await db.update(calls).set({ spekoCallId: sessionId }).where(eq(calls.id, reserved.callId));
-  } catch {
-    await releaseCall(db, reserved.callId);
+  } catch (err) {
+    // Only a clear refusal (4xx) means no call exists. A timeout or 5xx may have dialed anyway,
+    // so the row keeps its reservation and limits instead of letting the user redial.
+    if (err instanceof SpekoApiError && err.status >= 400 && err.status < 500 && err.status !== 408) {
+      await releaseCall(db, reserved.callId);
+    } else {
+      await db
+        .update(calls)
+        .set({ status: 'ended', outcome: 'no_answer', summaryEn: 'The call could not be confirmed.', endedAt: now })
+        .where(eq(calls.id, reserved.callId));
+    }
     return { status: 502, body: { reason: 'dial_failed' } };
   }
   return { status: 200, body: { callId: reserved.callId } };

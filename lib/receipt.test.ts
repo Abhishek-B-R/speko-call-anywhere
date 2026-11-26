@@ -33,3 +33,9 @@ test('only booked, non-cancel calls can be cancelled', () => {
   expect(toReceiptView({ ...call, outcome: 'answered' }, 'owner').canCancel).toBe(false);
   expect(toReceiptView({ ...call, kind: 'cancel' }, 'owner').canCancel).toBe(false);
 });
+
+test("MINOR: the booker's name is shown only to the owner", () => {
+  const withName = { ...call, details: { name: 'Abhishek', partySize: 2 } };
+  expect(toReceiptView(withName, 'owner').details.name).toBe('Abhishek');
+  expect(toReceiptView(withName, null).details).toEqual({ partySize: 2 });
+});

@@ -116,6 +116,36 @@ export async function reserveCall(
   });
 }
 
+/**
+ * Cheap read-only check run before paid work (Places lookup, model screen) so a user with
+ * no calls left can't loop them. reserveCall stays the authority.
+ */
+export async function precheckUser(
+  db: Db,
+  { userId, isAdmin, now = new Date() }: { userId: string; isAdmin: boolean; now?: Date },
+): Promise<'disabled' | 'user_daily' | 'user_total' | 'lines_full' | null> {
+  if (process.env.CALLS_ENABLED === 'false') return 'disabled';
+  const dayStart = utcDay(now);
+  const today = gte(calls.createdAt, dayStart);
+  if (!isAdmin) {
+    const mine = and(eq(calls.userId, userId), ne(calls.kind, 'cancel'));
+    const [{ day, total }] = await db
+      .select({
+        day: sql<number>`count(*) filter (where ${calls.createdAt} >= ${dayStart.toISOString()})::int`,
+        total: sql<number>`count(*)::int`,
+      })
+      .from(calls)
+      .where(mine);
+    if (day >= USER_DAILY) return 'user_daily';
+    if (total >= USER_TOTAL) return 'user_total';
+  }
+  const [{ spent }] = await db
+    .select({ spent: sql<string>`coalesce(sum(coalesce(${calls.costUsd}, ${calls.reservedUsd})), 0)` })
+    .from(calls)
+    .where(today);
+  return Number(spent) >= Number(process.env.DAILY_SPEND_CAP_USD ?? 20) ? 'lines_full' : null;
+}
+
 export async function settleCall(db: Db, callId: string, costUsd: number): Promise<void> {
   await db.update(calls).set({ costUsd: costUsd.toFixed(4) }).where(eq(calls.id, callId));
 }

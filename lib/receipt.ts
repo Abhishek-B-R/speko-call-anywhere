@@ -29,7 +29,7 @@ export function toReceiptView(call: typeof calls.$inferSelect, viewerId: string 
     kind: call.kind,
     outcome: call.outcome,
     summaryEn: call.summaryEn,
-    details: call.details ?? {},
+    details: isOwner ? (call.details ?? {}) : withoutName(call.details ?? {}),
     durationSeconds: call.endedAt ? Math.round((call.endedAt.getTime() - call.createdAt.getTime()) / 1000) : null,
     routes: call.routes ?? {},
     turns: isOwner || call.shareTranscript ? call.turns : null,
@@ -38,6 +38,8 @@ export function toReceiptView(call: typeof calls.$inferSelect, viewerId: string 
     shareTranscript: call.shareTranscript,
   };
 }
+
+const withoutName = ({ name: _name, ...rest }: CallDetails): CallDetails => rest;
 
 export const OUTCOME_LABEL: Record<Outcome, string> = {
   booked: 'Booked',

@@ -93,3 +93,15 @@ test('a refused steer is not sent and not counted', async () => {
   expect(await steerCall(db, { ...deps, checkSteer: check }, 'c1', 'u1', 'insult them')).toEqual({ ok: false, reason: 'Nope.' });
   expect(sendMessage).not.toHaveBeenCalled();
 });
+
+test('FIX1: a poll never undoes an ended status written while it was running', async () => {
+  const { deps } = fakeDeps([[entry('t1', 'agent', 'もしもし', 0)]], 'completed');
+  deps.askJson = (async () => {
+    await db.update(calls).set({ status: 'ended', outcome: 'answered' });
+    return { t1: 'Hello' };
+  }) as never;
+  await db.update(calls).set({ status: 'live' });
+  await refreshCall(db, deps, 'c1', at(10));
+  const [row] = await db.select().from(calls).where(eq(calls.id, 'c1'));
+  expect(row.status).toBe('ended');
+});
