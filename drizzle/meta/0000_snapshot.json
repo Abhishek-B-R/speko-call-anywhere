@@ -1,5 +1,5 @@
 {
-  "id": "3f17c5f1-a9f3-41f2-bd7f-11f7a1514510",
+  "id": "44f276a8-45ff-4575-8c8c-93b8bfbc8843",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -146,6 +146,12 @@
           "type": "text",
           "primaryKey": true,
           "notNull": true
+        },
+        "spekoCallId": {
+          "name": "spekoCallId",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "userId": {
           "name": "userId",
@@ -301,6 +307,13 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
+        "calls_spekoCallId_unique": {
+          "name": "calls_spekoCallId_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "spekoCallId"
+          ]
+        },
         "calls_idempotencyKey_unique": {
           "name": "calls_idempotencyKey_unique",
           "nullsNotDistinct": false,

@@ -21,6 +21,7 @@ CREATE TABLE "blocklist" (
 --> statement-breakpoint
 CREATE TABLE "calls" (
 	"id" text PRIMARY KEY NOT NULL,
+	"spekoCallId" text,
 	"userId" text NOT NULL,
 	"placeId" text NOT NULL,
 	"placeName" text NOT NULL,
@@ -45,6 +46,7 @@ CREATE TABLE "calls" (
 	"idempotencyKey" text NOT NULL,
 	"createdAt" timestamp DEFAULT now() NOT NULL,
 	"endedAt" timestamp,
+	CONSTRAINT "calls_spekoCallId_unique" UNIQUE("spekoCallId"),
 	CONSTRAINT "calls_idempotencyKey_unique" UNIQUE("idempotencyKey")
 );
 --> statement-breakpoint

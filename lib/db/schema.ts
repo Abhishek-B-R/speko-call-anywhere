@@ -83,7 +83,8 @@ export type CallDetails = {
 };
 
 export const calls = pgTable('calls', {
-  id: text('id').primaryKey(), // Speko session id once dialed
+  id: text('id').primaryKey().$defaultFn(() => crypto.randomUUID()),
+  spekoCallId: text('spekoCallId').unique(), // Speko session id, set once dialed
   userId: text('userId').notNull(),
   placeId: text('placeId').notNull(),
   placeName: text('placeName').notNull(),
