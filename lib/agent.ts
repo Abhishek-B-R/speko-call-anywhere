@@ -55,6 +55,8 @@ export function buildDialParams(a: {
     firstMessage: DISCLOSURE[a.language],
     maxDurationSeconds: TALK_SECONDS[a.kind] + RING_SECONDS,
     ringTimeoutSeconds: RING_SECONDS,
+    // Most natural voices on Speko's board that are also fast; Speko still routes and fails over between them.
+    constraints: { allowedProviders: { tts: ['cartesia:sonic-3.5', 'elevenlabs:eleven_v3_conversational'] } },
     ttsOptions: { speed: 1.1 },
     // Wait for their "hello", then speak. Voicemail detection is off: it added ~8 s of silence
     // after pickup; a voicemail is still caught after the call (no real answer → no_answer).
@@ -63,7 +65,7 @@ export function buildDialParams(a: {
     turnHandling: {
       greetFirst: false,
       noiseCancellation: { enabled: true, model: 'quail-voice-focus' },
-      endpointing: { maxDelay: 1500 },
+      endpointing: { minDelay: 400, maxDelay: 1500 },
       interruption: { mode: 'adaptive' },
     },
     telephony: { amd: { mode: 'disabled' } },

@@ -30,7 +30,10 @@ test('tuned for a fast, natural phone call', () => {
   expect(p.turnHandling).toMatchObject({ greetFirst: false, noiseCancellation: { enabled: true, model: 'quail-voice-focus' } });
   expect(p.ttsOptions?.speed).toBe(1.1);
   // live call 2: a lone "hello?" took 2.6 s to commit as a finished turn
-  expect(p.turnHandling?.endpointing).toEqual({ maxDelay: 1500 });
+  expect(p.turnHandling?.endpointing).toEqual({ minDelay: 400, maxDelay: 1500 });
+  // Speko's naturalness board (2026-11-29): Cartesia sonic-3.5 is #1 for hi/ja/ko/th and #2 for es/de,
+  // and fast; the voice heard on call 2 (speechify) sounded robotic.
+  expect(p.constraints?.allowedProviders?.tts).toEqual(['cartesia:sonic-3.5', 'elevenlabs:eleven_v3_conversational']);
   expect(p.turnHandling?.interruption).toEqual({ mode: 'adaptive' });
   expect(p.metadata).toEqual({ app: 'call-anywhere', callId: 'c1' });
 });
