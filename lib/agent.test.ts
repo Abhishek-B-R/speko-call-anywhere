@@ -29,6 +29,9 @@ test('tuned for a fast, natural phone call', () => {
   expect(p.telephony?.amd?.mode).toBe('disabled'); // the detector added ~8 s of silence after "hello"
   expect(p.turnHandling).toMatchObject({ greetFirst: false, noiseCancellation: { enabled: true, model: 'quail-voice-focus' } });
   expect(p.ttsOptions?.speed).toBe(1.1);
+  // live call 2: a lone "hello?" took 2.6 s to commit as a finished turn
+  expect(p.turnHandling?.endpointing).toEqual({ maxDelay: 1500 });
+  expect(p.turnHandling?.interruption).toEqual({ mode: 'adaptive' });
   expect(p.metadata).toEqual({ app: 'call-anywhere', callId: 'c1' });
 });
 

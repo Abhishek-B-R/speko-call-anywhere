@@ -58,7 +58,14 @@ export function buildDialParams(a: {
     ttsOptions: { speed: 1.1 },
     // Wait for their "hello", then speak. Voicemail detection is off: it added ~8 s of silence
     // after pickup; a voicemail is still caught after the call (no real answer → no_answer).
-    turnHandling: { greetFirst: false, noiseCancellation: { enabled: true, model: 'quail-voice-focus' } },
+    // maxDelay caps the wait before their turn counts as finished (a lone "hello?" took 2.6 s);
+    // adaptive interruptions ignore "mm"/"haan" backchannels instead of stopping the AI.
+    turnHandling: {
+      greetFirst: false,
+      noiseCancellation: { enabled: true, model: 'quail-voice-focus' },
+      endpointing: { maxDelay: 1500 },
+      interruption: { mode: 'adaptive' },
+    },
     telephony: { amd: { mode: 'disabled' } },
     metadata: { app: 'call-anywhere', callId: a.callId },
   };
