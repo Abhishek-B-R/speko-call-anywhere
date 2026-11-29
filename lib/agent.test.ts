@@ -58,3 +58,7 @@ test('live call 3 fixes: honest recap, accept answers in other languages, one go
   expect(FIXED_PROMPT).toContain('answer in another language');
   expect(FIXED_PROMPT).toContain('Say goodbye once');
 });
+
+test('live call 4: switches to simple English when they ask for it', () => {
+  expect(FIXED_PROMPT).toContain('switch to simple English');
+});
