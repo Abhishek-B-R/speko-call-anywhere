@@ -28,7 +28,7 @@ test('tuned for a fast, natural phone call', () => {
   const p = buildDialParams({ ...base, kind: 'question', task: 't' });
   expect(p.telephony?.amd?.mode).toBe('disabled'); // the detector added ~8 s of silence after "hello"
   expect(p.turnHandling).toMatchObject({ greetFirst: false, noiseCancellation: { enabled: true, model: 'quail-voice-focus' } });
-  expect(p.ttsOptions?.speed).toBe(1.1);
+  expect(p.ttsOptions?.speed).toBe(1.0); // 1.1 sounded too fast on Cartesia (live call 3)
   // live call 2: a lone "hello?" took 2.6 s to commit as a finished turn
   expect(p.turnHandling?.endpointing).toEqual({ minDelay: 400, maxDelay: 1500 });
   // Speko's naturalness board (2026-11-29): Cartesia sonic-3.5 is #1 for hi/ja/ko/th and #2 for es/de,

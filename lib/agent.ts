@@ -59,7 +59,7 @@ export function buildDialParams(a: {
     ringTimeoutSeconds: RING_SECONDS,
     // Most natural voices on Speko's board that are also fast; Speko still routes and fails over between them.
     constraints: { allowedProviders: { tts: ['cartesia:sonic-3.5', 'elevenlabs:eleven_v3_conversational'] } },
-    ttsOptions: { speed: 1.1 },
+    ttsOptions: { speed: 1.0 },
     // Wait for their "hello", then speak. Voicemail detection is off: it added ~8 s of silence
     // after pickup; a voicemail is still caught after the call (no real answer → no_answer).
     // maxDelay caps the wait before their turn counts as finished (a lone "hello?" took 2.6 s);
