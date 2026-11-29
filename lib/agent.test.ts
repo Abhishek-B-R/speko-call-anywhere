@@ -52,3 +52,9 @@ test('every language we call has a disclosure that mentions AI', () => {
     for (const l of languages) expect(DISCLOSURE[l]).toMatch(/AI|IA|KI|ＡＩ/);
   }
 });
+
+test('live call 3 fixes: honest recap, accept answers in other languages, one goodbye', () => {
+  expect(FIXED_PROMPT).toContain('only what they clearly said');
+  expect(FIXED_PROMPT).toContain('answer in another language');
+  expect(FIXED_PROMPT).toContain('Say goodbye once');
+});
