@@ -55,3 +55,10 @@ test('garbage phone numbers do not parse', () => {
 test('every country costs at most $0.15 a minute', () => {
   for (const c of Object.values(COUNTRIES)) expect(c.ratePerMin).toBeLessThanOrEqual(0.15);
 });
+
+test('OSM: a local number is read with the place country, and only the first of several numbers is used', () => {
+  expect(toE164('03-1234-5678', 'JP')).toEqual({ e164: '+81312345678', country: 'JP' });
+  expect(checkPlace({ ...ramen, phone: '03-1234-5678; 03-9999-0000', countryCode: 'JP' })).toEqual({
+    ok: true, e164: '+81312345678', country: 'JP', language: 'ja-JP',
+  });
+});

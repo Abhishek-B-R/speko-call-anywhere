@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { Eligibility, Place } from '@/lib/eligibility';
 
 type Result = Place & { eligibility: Eligibility };
@@ -25,6 +25,7 @@ const ERRORS: Record<string, string> = {
   disabled: 'Calls are paused right now.',
   dial_failed: 'The call could not be placed. Try again in a minute.',
   bad_request: 'Something in the form is missing.',
+  search_down: 'Place search is not working right now. Try again in a minute.',
 };
 
 const SUGGESTIONS = ['Do you have vegetarian options?', 'Are you open on Sunday?', 'How long is the wait right now?'];
@@ -40,21 +41,26 @@ export default function NewCallForm() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    if (q.trim().length < 3) return;
-    const t = setTimeout(async () => {
-      const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`).catch(() => null);
-      if (res?.ok) {
-        setResults(await res.json());
-        setError('');
-        return;
-      }
-      const reason = res ? ((await res.json().catch(() => ({}))) as { reason?: string }).reason : undefined;
-      setResults([]);
-      setError((reason && ERRORS[reason]) ?? 'Place search is not working right now. Try again in a minute.');
-    }, 400);
-    return () => clearTimeout(t);
-  }, [q]);
+  const [searching, setSearching] = useState(false);
+  const [searched, setSearched] = useState(false);
+
+  // Searches on Enter or the button, never per keystroke (OpenStreetMap's search forbids type-ahead).
+  async function search() {
+    if (q.trim().length < 3 || searching) return;
+    setSearching(true);
+    setPlace(null);
+    const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`).catch(() => null);
+    setSearching(false);
+    setSearched(true);
+    if (res?.ok) {
+      setResults(await res.json());
+      setError('');
+      return;
+    }
+    const reason = res ? ((await res.json().catch(() => ({}))) as { reason?: string }).reason : undefined;
+    setResults([]);
+    setError((reason && ERRORS[reason]) ?? 'Place search is not working right now. Try again in a minute.');
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -77,8 +83,27 @@ export default function NewCallForm() {
     <form onSubmit={submit} className="mt-8 space-y-6">
       <label className="block">
         <span className="mb-1.5 block text-sm font-medium">Which place?</span>
-        <input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="ramen shibuya, taqueria roma norte…" />
+        <span className="flex gap-2">
+          <input
+            className={input}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                search();
+              }
+            }}
+            placeholder="ramen shibuya, taqueria roma norte…"
+          />
+          <button type="button" onClick={search} disabled={q.trim().length < 3 || searching} className="shrink-0 rounded-2xl bg-ink px-5 font-semibold text-white disabled:opacity-40">
+            {searching ? 'Searching…' : 'Search'}
+          </button>
+        </span>
       </label>
+      {!place && searched && !searching && results.length === 0 && !error && (
+        <p className="text-sm text-muted">No places found. Try the shop name plus the area, like “ichiran shibuya”.</p>
+      )}
       {!place && results.length > 0 && (
         <ul className="divide-y divide-bubble overflow-hidden rounded-2xl border border-line">
           {results.map((r) => (

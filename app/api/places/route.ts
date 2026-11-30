@@ -18,5 +18,9 @@ export async function GET(req: Request): Promise<Response> {
   if (blocked) return Response.json({ reason: blocked }, { status: blocked === 'disabled' ? 503 : 429 });
   const q = new URL(req.url).searchParams.get('q')?.trim().slice(0, 120);
   if (!q) return Response.json([]);
-  return Response.json(await searchPlaces(q));
+  try {
+    return Response.json(await searchPlaces(q));
+  } catch {
+    return Response.json({ reason: 'search_down' }, { status: 503 });
+  }
 }

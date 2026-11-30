@@ -1,4 +1,4 @@
-import { parsePhoneNumberFromString } from 'libphonenumber-js';
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
 import { BLOCKED_COUNTRIES, COUNTRIES } from './countries';
 
 export type Place = {
@@ -8,6 +8,8 @@ export type Place = {
   types: string[];
   openNow: boolean | null;
   address: string;
+  /** ISO country of the place, used to read local-format numbers (OpenStreetMap lists many). */
+  countryCode?: string;
 };
 
 export type Eligibility =
@@ -27,8 +29,8 @@ const BLOCKED_TYPES = [
   'university', 'church', 'mosque', 'temple', 'synagogue', 'place_of_worship',
 ];
 
-export function toE164(raw: string): { e164: string; country: string } | null {
-  const parsed = parsePhoneNumberFromString(raw);
+export function toE164(raw: string, defaultCountry?: string): { e164: string; country: string } | null {
+  const parsed = parsePhoneNumberFromString(raw, defaultCountry as CountryCode | undefined);
   if (!parsed?.isValid() || !parsed.country) return null;
   return { e164: parsed.number, country: parsed.country };
 }
@@ -37,7 +39,8 @@ const matches = (types: string[], list: string[]) => types.some((t) => list.some
 
 export function checkPlace(place: Place): Eligibility {
   if (!place.phone) return { ok: false, reason: 'no_phone' };
-  const phone = toE164(place.phone);
+  // OSM may list several numbers separated by ';'; call the first.
+  const phone = toE164(place.phone.split(/[;,]/)[0].trim(), place.countryCode);
   if (!phone) return { ok: false, reason: 'no_phone' };
   if (BLOCKED_COUNTRIES.has(phone.country)) return { ok: false, reason: 'blocked_country' };
   const country = COUNTRIES[phone.country];
