@@ -31,6 +31,7 @@ const ERRORS: Record<string, string> = {
   unsupported_country: 'We can’t call that country yet.',
   blocked_country: 'US and Canada numbers can’t be called.',
   search_down: 'Place search is not working right now. Try again in a minute.',
+  just_called: 'You just called this place. Give them a few minutes before calling again.',
 };
 
 const SUGGESTIONS = ['Do you have vegetarian options?', 'Are you open on Sunday?', 'How long is the wait right now?'];

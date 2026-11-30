@@ -105,3 +105,17 @@ test('OSM: an id that is not ours is rejected without a network call', async () 
   expect(await getPlace('osm:X1; drop')).toBeNull();
   expect(calls).toHaveLength(0);
 });
+
+test('FIX: place lookups give up after a timeout instead of hanging', async () => {
+  delete process.env.GOOGLE_PLACES_API_KEY;
+  const calls = mockFetch([]);
+  await searchPlaces('ramen');
+  await getPlace('osm:N1');
+  for (const c of calls) expect(c.init.signal).toBeInstanceOf(AbortSignal);
+});
+
+test('FIX: a lookup that times out is treated as an unknown place, not a crash', async () => {
+  delete process.env.GOOGLE_PLACES_API_KEY;
+  globalThis.fetch = mock(async () => { throw new DOMException('timed out', 'TimeoutError'); }) as unknown as typeof fetch;
+  expect(await getPlace('osm:N1')).toBeNull();
+});

@@ -183,3 +183,28 @@ test('typed number: the request must confirm it is a business number', async () 
   });
   expect(parseCallRequest({ ...base, confirmBusiness: true, manual: { name: '', phone: '+81 3-3463-3667' } })).toBeNull();
 });
+
+test('FIX: calling a place again after the call ended says so, instead of reopening the old receipt', async () => {
+  process.env.ADMIN_EMAILS = 'a@example.com';
+  const { d, dial } = deps();
+  const first = await placeCall(d, user, input);
+  await db.update(calls).set({ status: 'ended', outcome: 'no_answer' });
+  const again = await placeCall(d, user, input);
+  expect(again).toEqual({ status: 429, body: { reason: 'just_called' } });
+  expect(dial).toHaveBeenCalledTimes(1);
+  expect(first.status).toBe(200);
+  process.env.ADMIN_EMAILS = '';
+});
+
+test('FIX: an admin can call the same place again after 10 minutes', async () => {
+  process.env.ADMIN_EMAILS = 'a@example.com';
+  let now = new Date('2026-12-01T10:00:00Z');
+  const { d, dial } = deps({ now: () => now });
+  await placeCall(d, user, input);
+  await db.update(calls).set({ status: 'ended', outcome: 'no_answer' });
+  now = new Date('2026-12-01T10:11:00Z');
+  const again = await placeCall(d, user, input);
+  expect(again.status).toBe(200);
+  expect(dial).toHaveBeenCalledTimes(2);
+  process.env.ADMIN_EMAILS = '';
+});

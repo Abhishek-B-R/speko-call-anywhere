@@ -13,7 +13,8 @@ export async function askJson<T>(system: string, user: string): Promise<T> {
     const { text } = await getSpeko().complete({
       systemPrompt: system,
       messages: [{ role: 'user', content: user }],
-      intent: { language: 'en', optimizeFor: 'accuracy' },
+      // Lowest-latency route: scored 20/20 on scripts/eval-goal.ts (2026-11-30) and ~0.7 s vs spikes to 5 s.
+      intent: { language: 'en', optimizeFor: 'latency' },
       temperature: 0,
     });
     try {

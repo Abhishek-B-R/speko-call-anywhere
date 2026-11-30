@@ -21,6 +21,9 @@ const toPlace = (p: ApiPlace): Place => ({
   address: p.formattedAddress ?? '',
 });
 
+// Never let a slow places service hang the search box or a call.
+const TIMEOUT_MS = 8000;
+
 const headers = (fieldMask: string) => ({
   'Content-Type': 'application/json',
   'X-Goog-Api-Key': process.env.GOOGLE_PLACES_API_KEY ?? '',
@@ -35,7 +38,8 @@ export async function searchPlaces(query: string): Promise<Result[]> {
 }
 
 export async function getPlace(id: string): Promise<Place | null> {
-  return id.startsWith('osm:') ? getOsm(id) : getGoogle(id);
+  // A timeout or network error means we can't vouch for the place: treat it as unknown.
+  return (id.startsWith('osm:') ? getOsm(id) : getGoogle(id)).catch(() => null);
 }
 
 async function searchGoogle(query: string): Promise<Result[]> {
@@ -43,6 +47,7 @@ async function searchGoogle(query: string): Promise<Result[]> {
     method: 'POST',
     headers: headers(FIELDS.map((f) => `places.${f}`).join(',')),
     body: JSON.stringify({ textQuery: query, maxResultCount: 8 }),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) throw new Error(`Places search failed (${res.status})`);
   const { places = [] } = (await res.json()) as { places?: ApiPlace[] };
@@ -53,6 +58,7 @@ async function searchGoogle(query: string): Promise<Result[]> {
 async function getGoogle(id: string): Promise<Place | null> {
   const res = await fetch(`https://places.googleapis.com/v1/places/${encodeURIComponent(id)}`, {
     headers: headers(FIELDS.join(',')),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   if (!res.ok) return null;
   return toPlace((await res.json()) as ApiPlace);
@@ -95,7 +101,7 @@ function osmToPlace(h: OsmHit): Place {
 async function searchOsm(query: string): Promise<Result[]> {
   const url = new URL(`${NOMINATIM}/search`);
   url.search = new URLSearchParams({ q: query, format: 'jsonv2', extratags: '1', addressdetails: '1', limit: '40' }).toString();
-  const res = await fetch(url, { headers: OSM_HEADERS });
+  const res = await fetch(url, { headers: OSM_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) throw new Error(`OpenStreetMap search failed (${res.status})`);
   const places = ((await res.json()) as OsmHit[]).map(osmToPlace).map((p) => ({ ...p, eligibility: checkPlace(p) }));
   // Callable places first, so people see what they can actually call.
@@ -107,7 +113,7 @@ async function getOsm(id: string): Promise<Place | null> {
   if (!m) return null;
   const url = new URL(`${NOMINATIM}/lookup`);
   url.search = new URLSearchParams({ osm_ids: `${m[1]}${m[2]}`, format: 'jsonv2', extratags: '1', addressdetails: '1' }).toString();
-  const res = await fetch(url, { headers: OSM_HEADERS });
+  const res = await fetch(url, { headers: OSM_HEADERS, signal: AbortSignal.timeout(TIMEOUT_MS) });
   if (!res.ok) return null;
   const [hit] = (await res.json()) as OsmHit[];
   return hit ? osmToPlace(hit) : null;

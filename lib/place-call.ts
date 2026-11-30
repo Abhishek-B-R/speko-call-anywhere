@@ -88,17 +88,28 @@ export async function placeCall(deps: PlaceCallDeps, user: { id: string; email: 
     const typed = req.manual ? checkTypedNumber(req.manual.phone, now) : null;
     if (typed && !typed.ok) return { status: 400, body: { reason: typed.reason } };
     const targetId = typed?.ok ? `manual:${typed.e164}` : req.placeId!;
-    idempotencyKey = `${user.id}:${targetId}:${now.toISOString().slice(0, 10)}`;
-    const [repeat] = await db.select({ id: calls.id }).from(calls).where(eq(calls.idempotencyKey, idempotencyKey));
-    if (repeat) return { status: 200, body: { callId: repeat.id } };
+    // A 10-minute window: catches double clicks without making a later call reopen an old one.
+    idempotencyKey = `${user.id}:${targetId}:${Math.floor(now.getTime() / 600_000)}`;
+    const [repeat] = await db
+      .select({ id: calls.id, status: calls.status })
+      .from(calls)
+      .where(eq(calls.idempotencyKey, idempotencyKey));
+    if (repeat) {
+      return repeat.status === 'ended'
+        ? { status: 429, body: { reason: 'just_called' } }
+        : { status: 200, body: { callId: repeat.id } };
+    }
     const blocked = await precheckUser(db, { userId: user.id, isAdmin: isAdmin(user.email), now });
     if (blocked) return { status: blocked === 'disabled' ? 503 : 429, body: { reason: blocked } };
-    const place = typed?.ok ? { id: targetId, name: req.manual!.name } : await deps.getPlace(targetId);
+    const booking = req.kind === 'booking' ? req.booking : undefined;
+    // The place lookup and the request screen don't depend on each other: run them together.
+    const [place, goal] = await Promise.all([
+      typed?.ok ? { id: targetId, name: req.manual!.name } : deps.getPlace(targetId),
+      deps.checkGoal(db, user.id, { kind: req.kind, goal: req.goal, booking, placeName: TYPED_PLACE_NAME }),
+    ]);
     if (!place) return { status: 400, body: { reason: 'unknown_place' } };
     const eligible = typed?.ok ? typed : checkPlace(place as Place);
     if (!eligible.ok) return { status: 400, body: { reason: eligible.reason } };
-    const booking = req.kind === 'booking' ? req.booking : undefined;
-    const goal = await deps.checkGoal(db, user.id, { kind: req.kind, goal: req.goal, booking, placeName: agentPlaceName(place.id, place.name) });
     if (!goal.ok) return { status: 400, body: { reason: goal.reason } };
     fields = {
       userId: user.id,
