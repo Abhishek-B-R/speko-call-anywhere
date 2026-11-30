@@ -42,9 +42,10 @@ export default async function Home() {
         <a href="https://github.com/Abhishek-B-R/speko-call-anywhere" className="rounded-full border border-ink/15 px-6 py-3.5 font-semibold hover:bg-bubble">
           View code on GitHub
         </a>
-        {s && s.calls > 0 && (
+        {/* Hidden while small: a tiny count reads as weak social proof. */}
+        {s && s.calls >= 50 && (
           <span className="text-sm text-muted">
-            {s.calls} calls placed in {s.languages} languages
+            {s.calls} calls placed in {s.languages} {s.languages === 1 ? 'language' : 'languages'}
           </span>
         )}
       </div>
