@@ -63,13 +63,13 @@ export function buildDialParams(a: {
     ttsOptions: { speed: 1.0 },
     // Wait for their "hello", then speak. Voicemail detection is off: it added ~8 s of silence
     // after pickup; a voicemail is still caught after the call (no real answer → no_answer).
-    // maxDelay caps the wait before their turn counts as finished (a lone "hello?" took 2.6 s);
-    // adaptive interruptions ignore "mm"/"haan" backchannels instead of stopping the AI.
+    // maxDelay caps the wait before their turn counts as finished: a 3 s pause made a Tokyo shop say "もしもし?".
     turnHandling: {
       greetFirst: false,
       noiseCancellation: { enabled: true, model: 'quail-voice-focus' },
-      endpointing: { minDelay: 400, maxDelay: 1500 },
-      interruption: { mode: 'adaptive' },
+      endpointing: { minDelay: 400, maxDelay: 1000 },
+      // Under 0.8 s of their speech ("もしもし?", "はい") never cuts the AI off; a real objection still does.
+      interruption: { mode: 'vad', minDuration: 800 },
     },
     telephony: { amd: { mode: 'disabled' } },
     metadata: { app: 'call-anywhere', callId: a.callId },
