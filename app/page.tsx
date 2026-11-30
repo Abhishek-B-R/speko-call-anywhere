@@ -39,6 +39,9 @@ export default async function Home() {
         <Link href="/call/new" className="rounded-full bg-accent px-7 py-3.5 font-semibold text-white hover:bg-[#1c43ad]">
           Make a call
         </Link>
+        <a href="https://github.com/Abhishek-B-R/speko-call-anywhere" className="rounded-full border border-ink/15 px-6 py-3.5 font-semibold hover:bg-bubble">
+          View code on GitHub
+        </a>
         {s && s.calls > 0 && (
           <span className="text-sm text-muted">
             {s.calls} calls placed in {s.languages} languages
@@ -68,7 +71,7 @@ export default async function Home() {
         </li>
         <li>
           <strong className="block text-ink">Real businesses only</strong>
-          Picked from Google Maps. Never a typed number.
+          Business landlines only. Never a mobile number.
         </li>
         <li>
           <strong className="block text-ink">Short and fair</strong>

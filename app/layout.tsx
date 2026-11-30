@@ -20,6 +20,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <footer className="mx-auto max-w-3xl px-4 py-10 text-sm text-muted">
           Built on <a className="underline hover:text-ink" href="https://speko.com">Speko</a> ·{' '}
+          <a className="underline hover:text-ink" href="https://github.com/Abhishek-B-R/speko-call-anywhere">Open source on GitHub</a> ·{' '}
           <a className="underline hover:text-ink" href="/privacy">Privacy</a>
         </footer>
       </body>
