@@ -1,5 +1,6 @@
-import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js';
+import { parsePhoneNumberFromString, type CountryCode } from 'libphonenumber-js/max';
 import { BLOCKED_COUNTRIES, COUNTRIES } from './countries';
+import { inBusinessHours } from './open-now';
 
 export type Place = {
   id: string;
@@ -49,4 +50,26 @@ export function checkPlace(place: Place): Eligibility {
   if (!matches(place.types, ALLOWED_TYPES)) return { ok: false, reason: 'unsupported_type' };
   if (place.openNow !== true) return { ok: false, reason: 'closed' };
   return { ok: true, e164: phone.e164, country: phone.country, language: country.languages[0] };
+}
+
+export type TypedNumberCheck =
+  | { ok: true; e164: string; country: string; language: string }
+  | { ok: false; reason: 'invalid_number' | 'not_landline' | 'blocked_country' | 'unsupported_country' | 'closed' };
+
+/**
+ * A number the user typed. Only landlines: shops use them, personal phones are mobiles.
+ * Mexico can't tell the two apart (every number is FIXED_LINE_OR_MOBILE), so it is accepted there.
+ */
+export function checkTypedNumber(raw: string, now = new Date()): TypedNumberCheck {
+  const parsed = parsePhoneNumberFromString(raw);
+  if (!parsed?.isValid() || !parsed.country) return { ok: false, reason: 'invalid_number' };
+  if (BLOCKED_COUNTRIES.has(parsed.country)) return { ok: false, reason: 'blocked_country' };
+  const country = COUNTRIES[parsed.country];
+  if (!country) return { ok: false, reason: 'unsupported_country' };
+  const type = parsed.getType();
+  if (type !== 'FIXED_LINE' && !(type === 'FIXED_LINE_OR_MOBILE' && parsed.country === 'MX')) {
+    return { ok: false, reason: 'not_landline' };
+  }
+  if (!inBusinessHours(parsed.country, now)) return { ok: false, reason: 'closed' };
+  return { ok: true, e164: parsed.number, country: parsed.country, language: country.languages[0] };
 }

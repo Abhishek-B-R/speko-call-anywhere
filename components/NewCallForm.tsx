@@ -25,6 +25,11 @@ const ERRORS: Record<string, string> = {
   disabled: 'Calls are paused right now.',
   dial_failed: 'The call could not be placed. Try again in a minute.',
   bad_request: 'Something in the form is missing.',
+  not_landline: 'That looks like a mobile number. Only business landlines can be called.',
+  invalid_number: 'That phone number doesn’t look right. Include the country code, like +81 3 1234 5678.',
+  closed: 'It’s outside business hours there right now. Try when they’re open.',
+  unsupported_country: 'We can’t call that country yet.',
+  blocked_country: 'US and Canada numbers can’t be called.',
   search_down: 'Place search is not working right now. Try again in a minute.',
 };
 
@@ -43,6 +48,9 @@ export default function NewCallForm() {
 
   const [searching, setSearching] = useState(false);
   const [searched, setSearched] = useState(false);
+  const [manual, setManual] = useState<{ name: string; phone: string; confirmed: boolean } | null>(null);
+  const manualReady = !!manual && manual.name.trim() !== '' && manual.phone.trim() !== '' && manual.confirmed;
+  const target = manual ? (manualReady ? { manual: { name: manual.name, phone: manual.phone }, confirmBusiness: true } : null) : place ? { placeId: place.id } : null;
 
   // Searches on Enter or the button, never per keystroke (OpenStreetMap's search forbids type-ahead).
   async function search() {
@@ -64,13 +72,13 @@ export default function NewCallForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!place || busy) return;
+    if (!target || busy) return;
     setBusy(true);
     setError('');
     const res = await fetch('/api/calls', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ kind, placeId: place.id, goal, ...(kind === 'booking' && { booking }) }),
+      body: JSON.stringify({ kind, ...target, goal, ...(kind === 'booking' && { booking }) }),
     });
     const body = await res.json();
     if (res.ok) return router.push(`/call/${body.callId}`);
@@ -124,7 +132,34 @@ export default function NewCallForm() {
           ))}
         </ul>
       )}
-      {place && (
+      {!manual ? (
+        !place && (
+          <button type="button" className="text-sm font-medium text-accent underline" onClick={() => setManual({ name: '', phone: '', confirmed: false })}>
+            Can&apos;t find it? Enter the number
+          </button>
+        )
+      ) : (
+        <div className="space-y-3 rounded-2xl border border-line p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium">Business name</span>
+              <input className={input} maxLength={60} value={manual.name} onChange={(e) => setManual({ ...manual, name: e.target.value })} placeholder="Ichiran Shibuya" />
+            </label>
+            <label className="block">
+              <span className="mb-1.5 block text-sm font-medium">Their phone number, with country code</span>
+              <input className={input} inputMode="tel" maxLength={25} value={manual.phone} onChange={(e) => setManual({ ...manual, phone: e.target.value })} placeholder="+81 3 3463 3667" />
+            </label>
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1 size-4" checked={manual.confirmed} onChange={(e) => setManual({ ...manual, confirmed: e.target.checked })} />
+            <span>This is the public landline of a business (shop, restaurant, hotel, salon). Personal and mobile numbers are refused.</span>
+          </label>
+          <button type="button" className="text-sm font-medium text-accent underline" onClick={() => setManual(null)}>
+            Back to search
+          </button>
+        </div>
+      )}
+      {!manual && place && (
         <p className="flex items-center justify-between rounded-2xl bg-accent-soft px-4 py-3 text-ink">
           Calling <strong>{place.name}</strong>{' '}
           <button type="button" className="text-sm font-medium text-accent underline" onClick={() => setPlace(null)}>
@@ -168,7 +203,7 @@ export default function NewCallForm() {
         </div>
       )}
       {error && <p role="alert" className="font-medium text-danger">{error}</p>}
-      <button disabled={!place || busy} className="rounded-full bg-accent px-7 py-3.5 font-semibold text-white disabled:opacity-40">
+      <button disabled={!target || busy} className="rounded-full bg-accent px-7 py-3.5 font-semibold text-white disabled:opacity-40">
         {busy ? 'Checking…' : 'Call now'}
       </button>
       <p className="text-sm text-muted">The AI introduces itself as an AI and keeps it under {kind === 'booking' ? 3 : 2} minutes.</p>

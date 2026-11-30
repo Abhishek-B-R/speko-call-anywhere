@@ -62,3 +62,24 @@ test('OSM: a local number is read with the place country, and only the first of 
     ok: true, e164: '+81312345678', country: 'JP', language: 'ja-JP',
   });
 });
+
+test('typed numbers: landlines are callable, personal mobiles are not', async () => {
+  const { checkTypedNumber } = await import('./eligibility');
+  const now = new Date('2026-12-01T04:00:00Z'); // 13:00 in Tokyo
+  expect(checkTypedNumber('+81 3-3463-3667', now)).toEqual({ ok: true, e164: '+81334633667', country: 'JP', language: 'ja-JP' });
+  expect(checkTypedNumber('+81 90-1234-5678', now)).toEqual({ ok: false, reason: 'not_landline' });
+  expect(checkTypedNumber('+1 212 555 0100', now)).toEqual({ ok: false, reason: 'blocked_country' });
+  expect(checkTypedNumber('+86 10 1234 5678', now)).toEqual({ ok: false, reason: 'unsupported_country' });
+  expect(checkTypedNumber('call me maybe', now)).toEqual({ ok: false, reason: 'invalid_number' });
+});
+
+test('typed numbers: Mexico cannot tell landlines from mobiles, so its numbers are accepted', async () => {
+  const { checkTypedNumber } = await import('./eligibility');
+  const now = new Date('2026-12-01T19:00:00Z'); // 13:00 in Mexico City
+  expect(checkTypedNumber('+52 55 1234 5678', now)).toMatchObject({ ok: true, country: 'MX' });
+});
+
+test('typed numbers: outside local business hours the place counts as closed', async () => {
+  const { checkTypedNumber } = await import('./eligibility');
+  expect(checkTypedNumber('+81 3-3463-3667', new Date('2026-12-01T14:00:00Z'))).toEqual({ ok: false, reason: 'closed' });
+});
