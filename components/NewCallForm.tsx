@@ -43,8 +43,15 @@ export default function NewCallForm() {
   useEffect(() => {
     if (q.trim().length < 3) return;
     const t = setTimeout(async () => {
-      const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`);
-      if (res.ok) setResults(await res.json());
+      const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`).catch(() => null);
+      if (res?.ok) {
+        setResults(await res.json());
+        setError('');
+        return;
+      }
+      const reason = res ? ((await res.json().catch(() => ({}))) as { reason?: string }).reason : undefined;
+      setResults([]);
+      setError((reason && ERRORS[reason]) ?? 'Place search is not working right now. Try again in a minute.');
     }, 400);
     return () => clearTimeout(t);
   }, [q]);
