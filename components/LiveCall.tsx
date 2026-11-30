@@ -14,11 +14,15 @@ export default function LiveCall({ id }: { id: string }) {
   useEffect(() => {
     let stop = false;
     async function poll() {
-      const res = await fetch(`/api/calls/${id}`);
-      if (res.ok) {
-        const v: LiveView = await res.json();
-        setView(v);
-        if (v.status === 'ended' && v.outcome) return router.replace(`/r/${id}`);
+      try {
+        const res = await fetch(`/api/calls/${id}`);
+        if (res.ok) {
+          const v: LiveView = await res.json();
+          setView(v);
+          if (v.status === 'ended' && v.outcome) return router.replace(`/r/${id}`);
+        }
+      } catch {
+        // A dropped request must not stop the loop, or the page sits on "Ringing…" forever.
       }
       if (!stop) setTimeout(poll, 1500);
     }

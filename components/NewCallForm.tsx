@@ -160,8 +160,10 @@ export default function NewCallForm() {
         </div>
       )}
       {!manual && place && (
-        <p className="flex items-center justify-between rounded-2xl bg-accent-soft px-4 py-3 text-ink">
-          Calling <strong>{place.name}</strong>{' '}
+        <p className="flex items-center justify-between gap-3 rounded-2xl bg-accent-soft px-4 py-3 text-ink">
+          <span>
+            Calling <strong>{place.name}</strong>
+          </span>
           <button type="button" className="text-sm font-medium text-accent underline" onClick={() => setPlace(null)}>
             change
           </button>
